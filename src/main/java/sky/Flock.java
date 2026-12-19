@@ -1,14 +1,15 @@
 package sky;
 
+import static sky.Settings.*;
+
 import java.util.Random;
 
 final class Flock {
-    static final double DT = 1.0/60, HEIGHT = 110;
     static final class Bird {
         double x,y,z,u,v,w,ax,ay,az,phase;
         double depth,screenX,screenY,scale,heading;
     }
-    final Bird[] birds = new Bird[900];
+    final Bird[] birds = new Bird[BIRD_COUNT];
     final double[] weight = {1,1,1,1,1};
 
     Flock(long seed) {
@@ -16,19 +17,19 @@ final class Flock {
         for (int i=0; i<birds.length; i++) {
             Bird b = birds[i] = new Bird();
             double t = r.nextDouble()*2-1;
-            b.x = 58*t + 6*r.nextGaussian();
-            b.y = 55 + 13*Math.sin(4*t) + 8*r.nextGaussian();
-            b.z = 27*Math.cos(3*t) + 12*r.nextGaussian();
-            b.u = 15;
-            b.v = 6*Math.cos(4*t) + r.nextGaussian();
-            b.w = -8*Math.sin(3*t);
-            b.phase = r.nextDouble()*6.28;
+            b.x = HALF_WIDTH*t + X_SPREAD*r.nextGaussian();
+            b.y = MID_ALTITUDE + Y_AMPLITUDE*Math.sin(Y_ARC*t) + Y_SPREAD*r.nextGaussian();
+            b.z = Z_AMPLITUDE*Math.cos(Z_ARC*t) + Z_SPREAD*r.nextGaussian();
+            b.u = START_FORWARD;
+            b.v = START_VERTICAL*Math.cos(Y_ARC*t) + VERTICAL_SPREAD*r.nextGaussian();
+            b.w = -START_DEPTH*Math.sin(Z_ARC*t);
+            b.phase = r.nextDouble()*INITIAL_PHASE_RANGE;
         }
     }
 
     // Predict the approach to an altitude limit and bend away progressively.
     private static double avoid(double clearance) {
-        return 32*Math.max(0,1-clearance/19);
+        return AVOIDANCE_ACCELERATION*Math.max(0,1-clearance/AVOIDANCE_BAND);
     }
 
     private void steer(Bird b) {
@@ -37,27 +38,27 @@ final class Flock {
         for (Bird n : birds) {
             double x=n.x-b.x, y=n.y-b.y, z=n.z-b.z;
             double d2=x*x+y*y+z*z;
-            if (d2>225 || d2==0) continue;
+            if (d2>NEIGHBOUR_SQUARED || d2==0) continue;
             count++;
             cx+=x; cy+=y; cz+=z;
             du+=n.u-b.u; dv+=n.v-b.v; dw+=n.w-b.w;
-            if (d2<25) {
-                double repel=9*(5/Math.sqrt(d2)-1);
+            if (d2<SEPARATION_SQUARED) {
+                double repel=SEPARATION_GAIN*(SEPARATION_RADIUS/Math.sqrt(d2)-1);
                 sx-=x*repel; sy-=y*repel; sz-=z*repel;
             }
         }
-        double a=2.4*weight[1]/Math.max(1,count);
-        double c=1.8*weight[2]/Math.max(1,count);
+        double a=ALIGNMENT_GAIN*weight[1]/Math.max(1,count);
+        double c=COHESION_GAIN*weight[2]/Math.max(1,count);
         b.ax=weight[0]*sx+a*du+c*cx;
         b.ay=weight[0]*sy+a*dv+c*cy;
         b.az=weight[0]*sz+a*dw+c*cz;
-        double predicted=b.y+0.75*b.v;
-        b.ay+=weight[3]*avoid(predicted)-weight[4]*avoid(HEIGHT-predicted);
+        double predicted=b.y+VERTICAL_LOOKAHEAD*b.v;
+        b.ay+=weight[3]*avoid(predicted-GROUND)-weight[4]*avoid(CEILING-predicted);
 
         // Soft circular perimeter keeps the flock in the viewing area.
-        double x=b.x+b.u, z=b.z+b.w, radius=Math.hypot(x,z);
-        if (radius>81) {
-            double turn=1.45*(radius-81)/radius;
+        double x=b.x+TURN_LOOKAHEAD*b.u, z=b.z+TURN_LOOKAHEAD*b.w, radius=Math.hypot(x,z);
+        if (radius>TURN_RADIUS) {
+            double turn=TURN_GAIN*(radius-TURN_RADIUS)/radius;
             b.ax-=x*turn; b.az-=z*turn;
         }
     }
@@ -67,8 +68,9 @@ final class Flock {
         for (Bird b:birds) {
             b.u+=DT*b.ax; b.v+=DT*b.ay; b.w+=DT*b.az;
             double speed=Math.sqrt(b.u*b.u+b.v*b.v+b.w*b.w);
-            if (speed<0.001) { b.u=14; speed=14; }
-            double factor=Math.min(21,Math.max(13,speed+(17-speed)*DT))/speed;
+            if (speed<STALL_THRESHOLD) { b.u=RESTART_SPEED; speed=RESTART_SPEED; }
+            double factor=Math.min(MAX_SPEED,Math.max(MIN_SPEED,
+                    speed+(CRUISE_SPEED-speed)*SPEED_RECOVERY*DT))/speed;
             b.u*=factor; b.v*=factor; b.w*=factor;
             b.x+=DT*b.u; b.y+=DT*b.v; b.z+=DT*b.w;
             b.phase+=DT*(28+0.35*speed);

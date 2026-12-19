@@ -40,3 +40,28 @@ Murmuration.java rotates coordinates around the vertical axis. With camera depth
 Z and focal length f, the scale is f/Z. Screen coordinates are centreX + X*f/Z
 and centreY - (Y-55)*f/Z. Bird dimensions use the same scale. Java 2D paints
 distant silhouettes first. The wing beat is visual only.
+
+## Tuning the model
+
+Edit src/main/java/sky/Settings.java and rebuild with Maven. Run the JAR in
+target after rebuilding. The supplied root JAR contains the original defaults.
+The values are heuristic starting points. U means one simulated distance unit.
+The fixed time step is independent of the Swing redraw interval.
+
+* Separation sums contributions. At 3 U the default acceleration away from
+  one neighbour is 9 × (5 − 3) = 18 U/s². Several neighbours can reinforce
+  or cancel one another. The other two social rules use averages.
+* Alignment multiplies the difference in velocity by 2.4 per second.
+  Cohesion multiplies displacement towards the local centre by 1.8 per
+  second squared. Each slider multiplies its own contribution by percent/100.
+* Vertical steering starts when predicted clearance is below 19 U.
+  At 10 U/s downwards the prediction looks 7.5 U below the bird.
+  At zero predicted clearance the acceleration is 32 U/s² and it increases
+  further beyond the boundary. Keep the band below half the altitude range.
+* Horizontal steering looks one second ahead and applies 1.45 U/s² inward
+  for every U beyond radius 81. Increasing speed may require more lookahead.
+* Changing the seed changes the starting positions and wing phases. Restart
+  reuses the chosen seed. Doubling the bird count roughly quadruples the
+  neighbour checks. Keep the camera distance larger than the flock extent.
+* The scenery, colours and silhouette drawing coordinates are local to
+  Murmuration.java. They do not affect the flight model.

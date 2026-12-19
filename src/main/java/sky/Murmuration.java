@@ -1,5 +1,7 @@
 package sky;
 
+import static sky.Settings.*;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -11,9 +13,9 @@ import java.util.Random;
 import static sky.Flock.Bird;
 
 public final class Murmuration extends JPanel {
-    private Flock flock=new Flock(42);
+    private Flock flock=new Flock(SEED);
     private Bird[] order=flock.birds.clone();
-    private double angle=0.25, zoom=1, lag;
+    private double angle=INITIAL_YAW, zoom=INITIAL_ZOOM, lag;
     private int drag;
     private boolean paused;
     private long last=System.nanoTime();
@@ -21,16 +23,16 @@ public final class Murmuration extends JPanel {
     private final Path2D wings=new Path2D.Double();
 
     Murmuration() {
-        setPreferredSize(new Dimension(1120,660));
+        setPreferredSize(new Dimension(WINDOW_WIDTH,WINDOW_HEIGHT));
         MouseAdapter mouse=new MouseAdapter() {
             public void mousePressed(MouseEvent e) { drag=e.getX(); }
             public void mouseDragged(MouseEvent e) {
-                angle+=(e.getX()-drag)*0.008;
+                angle+=(e.getX()-drag)*DRAG_RATE;
                 drag=e.getX();
                 repaint();
             }
             public void mouseWheelMoved(MouseWheelEvent e) {
-                zoom=Math.max(0.6,Math.min(3,zoom*Math.pow(0.91,e.getWheelRotation())));
+                zoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,zoom*Math.pow(WHEEL_FACTOR,e.getWheelRotation())));
                 repaint();
             }
         };
@@ -76,18 +78,18 @@ public final class Murmuration extends JPanel {
         Graphics2D g=(Graphics2D)graphics.create();
         g.drawImage(landscape,0,0,null);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        double cos=Math.cos(angle), sin=Math.sin(angle), focal=Math.min(w*.93,h*1.47)*zoom;
+        double cos=Math.cos(angle), sin=Math.sin(angle), focal=Math.min(w*FOCAL_WIDTH,h*FOCAL_HEIGHT)*zoom;
         for(Bird b:order) {
-            b.depth=260+b.z*cos-b.x*sin;
-            b.scale=focal/Math.max(1,b.depth);
+            b.depth=CAMERA_DISTANCE+b.z*cos-b.x*sin;
+            b.scale=focal/Math.max(NEAR_PLANE,b.depth);
             b.screenX=w*.5+(b.x*cos+b.z*sin)*b.scale;
-            b.screenY=h*.445-(b.y-55)*b.scale;
+            b.screenY=h*CENTRE_Y-(b.y-MID_ALTITUDE)*b.scale;
             b.heading=b.u*cos+b.w*sin;
         }
         Arrays.sort(order,Comparator.comparingDouble((Bird b)->b.depth).reversed());
         g.setColor(new Color(0x1b1b2b));
         for(Bird b:order) {
-            if(b.depth<1) continue;
+            if(b.depth<NEAR_PLANE) continue;
             double x=b.screenX,y=b.screenY,s=b.scale;
             double span=s*(1.55-.029*Math.abs(b.heading));
             double lift=s*(.28+.85*Math.sin(b.phase)), tilt=.036*s*b.v*Math.signum(b.heading);
@@ -110,9 +112,9 @@ public final class Murmuration extends JPanel {
 
     private void tick() {
         long now=System.nanoTime();
-        if(!paused) lag+=Math.min(.08,(now-last)*1e-9);
+        if(!paused) lag+=Math.min(MAX_CATCH_UP,(now-last)*1e-9);
         last=now;
-        while(lag>=Flock.DT) { flock.step(); lag-=Flock.DT; }
+        while(lag>=DT) { flock.step(); lag-=DT; }
         repaint();
     }
 
@@ -122,11 +124,11 @@ public final class Murmuration extends JPanel {
         frame.add(this);
         JPanel bar=new JPanel(new GridLayout(1,6,8,0));
         String[] names={"Separation","Alignment","Cohesion","Ground","Ceiling"};
-        for(int i=0;i<5;i++){
+        for(int i=0;i<names.length;i++){
             int index=i;
             JPanel box=new JPanel(new BorderLayout());
             JLabel label=new JLabel(names[i]+"  100%",SwingConstants.CENTER);
-            JSlider slider=new JSlider(0,200,100);
+            JSlider slider=new JSlider(0,MAX_PERCENT,DEFAULT_PERCENT);
             slider.addChangeListener(e->{
                 flock.weight[index]=slider.getValue()/100.0;
                 label.setText(names[index]+"  "+slider.getValue()+"%");
@@ -138,11 +140,11 @@ public final class Murmuration extends JPanel {
         JButton pause=new JButton("Pause"),reset=new JButton("Restart");
         pause.addActionListener(e->{ paused=!paused; pause.setText(paused?"Resume":"Pause"); });
         reset.addActionListener(e->{
-            Flock fresh=new Flock(42);
-            System.arraycopy(flock.weight,0,fresh.weight,0,5);
+            Flock fresh=new Flock(SEED);
+            System.arraycopy(flock.weight,0,fresh.weight,0,fresh.weight.length);
             flock=fresh;
             order=flock.birds.clone();
-            angle=.25; zoom=1; lag=0;
+            angle=INITIAL_YAW; zoom=INITIAL_ZOOM; lag=0;
         });
         JPanel buttons=new JPanel(new GridLayout(2,1));
         buttons.add(pause); buttons.add(reset); bar.add(buttons);
@@ -151,7 +153,7 @@ public final class Murmuration extends JPanel {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         last=System.nanoTime();
-        new Timer(16,e->tick()).start();
+        new Timer(TIMER_MS,e->tick()).start();
     }
 
     public static void main(String[] args) {
