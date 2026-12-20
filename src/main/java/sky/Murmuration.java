@@ -122,8 +122,8 @@ public final class Murmuration extends JPanel {
         JFrame frame=new JFrame("Murmuration");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.add(this);
-        JPanel bar=new JPanel(new GridLayout(1,6,8,0));
-        String[] names={"Separation","Alignment","Cohesion","Ground","Ceiling"};
+        JPanel bar=new JPanel(new GridLayout(1,0,8,0));
+        String[] names={"Separation","Alignment","Cohesion","Ground","Ceiling","Variation"};
         for(int i=0;i<names.length;i++){
             int index=i;
             JPanel box=new JPanel(new BorderLayout());

@@ -88,4 +88,14 @@ public final class Settings {
     public static final double MAX_CATCH_UP = 0.08;
     public static final int DEFAULT_PERCENT = 100;
     public static final int MAX_PERCENT = 200;
+
+    // Travelling turns. Durations in seconds, wavelength in U, acceleration in U/s².
+    public static final double SHORTEST_TURN = 2.4;
+    public static final double LONGEST_TURN = 4.6;
+    public static final double TURN_WAVELENGTH = 82.0;
+    public static final double WAVE_ACCELERATION = 14.0;
+    public static final double REGROUP_RADIUS = 30.0; // U
+    public static final double REGROUP_GAIN = 0.85; // 1/s²
+    public static final double REGROUP_LOOKAHEAD = 0.8; // seconds
+    public static final int VARIATION_INDEX = 5;
 }
